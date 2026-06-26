@@ -1,0 +1,136 @@
+ELDER CARE ASSISTANT — DEMO SCRIPT
+Spoken narration for live demonstration
+Total time: approximately 3–4 minutes
+────────────────────────────────────────────────────────────────
+
+
+[0:00 — HOOK]
+
+Every day, millions of elderly patients miss medications or skip doctor visits —
+not because they don't care, but because managing multiple prescriptions and
+specialist appointments is genuinely hard, especially for caregivers who aren't
+always in the same room.
+
+Elder Care Assistant is an AI agent that solves this problem.
+
+(pause)
+
+
+[0:20 — WHAT IT IS]
+
+This is a Concierge Agent built on Google's Agent Development Kit — ADK.
+It gives caregivers a single conversational interface to track medications,
+log doses, check upcoming doctor visits, and schedule new appointments —
+all without leaving a chat window.
+
+It lives on Track 3: Concierge Agents, designed for real personal care needs.
+
+(pause)
+
+
+[0:40 — SHOW THE BANNER]
+
+(show assets/cover_page_banner.png)
+
+Elder Care Assistant. Automated. Secure. Intelligent.
+Three capabilities in one: medication tracking, doctor coordination, and
+a security layer that protects sensitive patient data at every step.
+
+(pause)
+
+
+[1:00 — ARCHITECTURE]
+
+(show assets/architecture_diagram.png)
+
+Let me walk you through how it works.
+
+Every caregiver message first hits the Security Checkpoint.
+This is a custom function node that scrubs PII — social security numbers,
+phone numbers, dates of birth, insurance IDs — before any LLM ever sees the data.
+It also scans for prompt injection attacks and logs every decision to a structured
+JSON audit trail with INFO, WARNING, or CRITICAL severity levels.
+
+If the message is clean, it passes to the Orchestrator Agent —
+elder_care_orchestrator — which reads the caregiver's intent and routes
+to the right specialist.
+
+Medication questions go to the Medication Agent.
+It calls the MCP server to get the patient's schedule, log doses taken,
+and fire caregiver alerts for any missed medications.
+
+Appointment questions go to the Appointment Agent.
+It retrieves upcoming visits, schedules new ones, and sends reminders.
+
+Both agents share the same MCP server — a local subprocess running five
+domain-specific tools over stdio transport.
+
+(pause)
+
+
+[2:00 — LIVE DEMO]
+
+(switch to playground at http://localhost:18081)
+
+Let me show you three real scenarios.
+
+First, a medication check.
+I'll type: "What medications does P001 need to take today?"
+
+(type message, pause for response)
+
+The orchestrator routes this to the Medication Agent, which calls
+get_medication_schedule on the MCP server for patient P001.
+You can see it returns: Metformin 500mg at 8am and 8pm for Diabetes,
+Lisinopril 10mg at 9am for Hypertension, and Aspirin 81mg at 8am for Cardiac care.
+
+(pause)
+
+Second, logging a dose.
+I'll type: "Log that P001 has taken their Metformin just now."
+
+(type message, pause for response)
+
+The Medication Agent calls log_medication_taken, records the timestamp,
+and confirms the dose is logged. The caregiver now has a verified adherence record.
+
+(pause)
+
+Third, scheduling a new appointment.
+I'll type: "Schedule a neurology appointment for P001 with Dr. Kavita Nair on
+2026-07-10 at 11:00 at Apollo Clinic."
+
+(type message, pause for response)
+
+The Appointment Agent calls schedule_appointment, creates the booking with
+a pending_confirmation status, and returns the full appointment summary
+with doctor, specialty, date, time, and location.
+
+(pause)
+
+
+[3:00 — SECURITY AND MCP]
+
+The Security Checkpoint runs silently on every single request.
+It scrubs five categories of PII before the LLM processes anything,
+detects nine prompt injection patterns and blocks them immediately,
+and writes a JSON audit log entry for every decision — approved or blocked.
+
+The MCP server exposes five tools: medication schedule retrieval,
+dose logging, appointment lookup, appointment scheduling, and caregiver alerts.
+It runs as a local stdio subprocess — no network exposure, no external dependency.
+
+(pause)
+
+
+[3:30 — IMPACT AND CLOSE]
+
+Medication non-adherence causes 125,000 preventable deaths in the US every year
+and costs over 500 billion dollars in avoidable healthcare spending.
+
+Elder Care Assistant gives caregivers the awareness and the tools to change that —
+one conversation at a time.
+
+This is what AI agents built for good look like.
+
+Thank you.
