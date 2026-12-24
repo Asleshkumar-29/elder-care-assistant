@@ -1,8 +1,9 @@
 [project]
 name = "elder-care-assistant"
 version = "0.1.0"
-description = "AI concierge that tracks medication schedules and coordinates doctor visits for elderly patients"
+description = "Educational prototype AI assistant that tracks demo medication schedules and coordinates simulated doctor visits for elderly patients"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "google-adk[gcp]>=2.0.0,<3.0.0",
