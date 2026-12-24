@@ -8,8 +8,9 @@ install:
 playground:
 	uv run adk web elder_care_assistant --host 127.0.0.1 --port 18081 --reload_agents
 
+# Local prototype only (no authentication) — bound to loopback 127.0.0.1.
 run:
-	uv run uvicorn elder_care_assistant.fast_api_app:app --host 0.0.0.0 --port 8080 --reload
+	uv run uvicorn elder_care_assistant.fast_api_app:app --host 127.0.0.1 --port 8080
 
 test:
 	uv run pytest tests/ -v

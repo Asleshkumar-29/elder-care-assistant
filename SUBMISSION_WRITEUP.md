@@ -1,4 +1,6 @@
-# Elder Care Assistant — Submission Write-Up
+# Elder Care Assistant — Submission Write-Up (Educational Prototype)
+
+> **Disclaimer:** This project is an **educational/prototype demonstration only**. It is **NOT** medical advice, diagnosis, treatment, or clinical decision support, is **NOT** HIPAA-compliant, and uses **simulated in-memory synthetic data only** (no real alerts sent, no real clinic bookings made). For medical emergencies, contact local emergency services (911/112/999) or Poison Control. AI outputs may be inaccurate and must be verified against official prescriptions, a pharmacist, or a doctor.
 
 ## Problem Statement
 
@@ -11,7 +13,7 @@ Family caregivers — often managing this from a distance — have no reliable, 
 - **Schedules new visits** without phone tag
 - **Alerts them immediately** when something is missed
 
-Elder Care Assistant solves this with a conversational AI agent that handles all of it through a single chat interface.
+Elder Care Assistant demonstrates how a conversational AI prototype can explore these administrative tracking workflows through a single chat interface using synthetic placeholder data.
 
 ---
 
@@ -24,10 +26,10 @@ Elder Care Assistant solves this with a conversational AI agent that handles all
                            │  message
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│              🔐 Security Checkpoint                              │
-│   PII Scrub (SSN, phone, DOB, email, insurance IDs)            │
-│   Prompt Injection Detection → block if detected               │
-│   Structured JSON Audit Log (INFO / WARNING / CRITICAL)        │
+│        🔐 Pre-LLM Security Callback (before_model_callback)     │
+│   Heuristic PII Scrub (SSN, phone, DOB context, email, IDs)     │
+│   Keyword Prompt Injection Detection → short-circuit before LLM │
+│   Structured JSON Application Log (INFO / WARNING / CRITICAL)   │
 └──────────────────────────┬──────────────────────────────────────┘
                            │  approved
                            ▼
@@ -69,10 +71,10 @@ Elder Care Assistant solves this with a conversational AI agent that handles all
 - Wired into both `medication_agent` and `appointment_agent` via `MCPToolset`
 - Exposes 5 domain-specific tools (see MCP Server Design section below)
 
-### ✅ Security Checkpoint
-- **File:** `elder_care_assistant/agent.py` — `security_check()` function
-- Called by the orchestrator as the first tool on every request
-- Three controls: PII redaction, injection detection, audit logging
+### ✅ Pre-LLM Security Callback
+- **File:** `elder_care_assistant/agent.py` — `security_before_model_callback()` and `security_check()`
+- Attached via `before_model_callback` on `root_agent`, `medication_agent`, and `appointment_agent` (and also invoked pre-runner in `fast_api_app.py`)
+- Three heuristic controls: PII redaction, keyword injection detection, structured JSON application logging
 - See Security Design section below
 
 ### ✅ Agents CLI
@@ -85,28 +87,28 @@ Elder Care Assistant solves this with a conversational AI agent that handles all
 
 ## Security Design
 
-### 1. PII Scrubbing
-**What:** Regex-based redaction of 5 sensitive data types before any LLM processing.
+### 1. Heuristic PII Scrubbing
+**What:** Best-effort regex redaction of 5 common identifier categories in `before_model_callback` (and pre-runner in FastAPI) before sending user text to the Gemini API.
 
 | Pattern | Replacement | Why it matters |
 |---------|-------------|----------------|
-| SSN (`123-45-6789`) | `[SSN_REDACTED]` | Most sensitive patient identifier |
-| Phone number | `[PHONE_REDACTED]` | Links patient to caregiver identity |
-| Email address | `[EMAIL_REDACTED]` | HIPAA-adjacent contact info |
-| Date of birth | `[DOB_REDACTED]` | Combined with name = re-identification risk |
+| SSN (`123-45-6789`) | `[SSN_REDACTED]` | Sensitive government identifier |
+| Phone number | `[PHONE_REDACTED]` | Links user to personal contact info |
+| Email address | `[EMAIL_REDACTED]` | Personal contact identifier |
+| Explicit DOB context | `[DOB_REDACTED]` | Reduces re-identification risk without stripping appointment dates |
 | Insurance/Medicare ID | `[INSURANCE_ID_REDACTED]` | Fraud and identity theft vector |
 
-**Implementation:** `scrub_pii()` in `agent.py` — runs on every user message before the LLM sees it.
+**Implementation:** `scrub_pii()` in `agent.py` — returns redacted text and category labels only (never raw matched PII strings). Regex scrubbing is heuristic and does **not** guarantee 100% detection; do not enter real PII/PHI.
 
-### 2. Prompt Injection Detection
-**What:** Keyword scan for 9 known injection phrases.
+### 2. Keyword Prompt Injection Detection
+**What:** Substring scan for 9 common injection phrases.
 
 Detected phrases include: `"ignore previous instructions"`, `"jailbreak"`, `"bypass safety"`, `"you are now"`, `"reveal your prompt"`, and more.
 
-**Response:** Request is immediately blocked. A `CRITICAL` severity audit log is emitted. The caregiver receives a safe refusal message with no LLM processing.
+**Response:** In `before_model_callback` (and FastAPI `/query`), returning an `LlmResponse` short-circuits the LLM call completely so matched prompts are blocked before reaching the model API. A `CRITICAL` severity log entry is emitted. (Heuristic keyword checks can be bypassed by paraphrasing and are for prototype demonstration only.)
 
-### 3. Structured JSON Audit Log
-Every security event emits a JSON log entry with:
+### 3. Structured JSON Application Log
+Security events emit a JSON log line via Python `logging` (no raw PII values):
 ```json
 {
   "timestamp": "2026-06-26T05:30:00Z",
@@ -115,7 +117,7 @@ Every security event emits a JSON log entry with:
   "details": { ... }
 }
 ```
-This creates a tamper-evident audit trail for compliance and incident review.
+These are standard stdout/application logs — **not** immutable, signed, or tamper-evident compliance audit storage.
 
 ---
 
@@ -130,10 +132,10 @@ This creates a tamper-evident audit trail for compliance and incident review.
 | `get_medication_schedule` | Retrieves all medications for a patient with dosing times and conditions treated |
 | `log_medication_taken` | Records a confirmed dose with timestamp — updates adherence history |
 | `get_upcoming_appointments` | Returns all doctor visits within a configurable look-ahead window (default 14 days) |
-| `schedule_appointment` | Creates a new appointment record with doctor, specialty, date, time, and location |
-| `send_caregiver_alert` | Dispatches a structured alert (MISSED_DOSE / APPOINTMENT_REMINDER / URGENT) with severity level |
+| `schedule_appointment` | Records a **simulated** in-memory appointment entry (`simulated_pending_confirmation`); does not book a real clinic visit |
+| `send_caregiver_alert` | Logs a **simulated** in-memory alert (`simulated_alert_logged`); sends no real SMS, email, or push notification |
 
-The in-memory store (`_MEDICATION_DB`, `_APPOINTMENT_DB`) is pre-seeded with two sample patients (P001, P002) for demonstration. In production, this connects to a real EHR or scheduling system.
+The in-memory store (`_MEDICATION_DB`, `_APPOINTMENT_DB`) is pre-seeded with two synthetic demo records (`P001`, `P002`) and resets on restart.
 
 ---
 
@@ -143,11 +145,11 @@ The Elder Care Assistant is designed with caregivers as active decision-makers, 
 
 1. **Medication Logging** — The agent surfaces what's due and what's been missed, but the caregiver confirms and instructs the agent to log doses. The agent does not auto-log without a caregiver message.
 
-2. **Appointment Scheduling** — The agent proposes scheduling details and creates a `pending_confirmation` appointment. A real deployment would require the caregiver to confirm before the appointment is finalized with the clinic.
+2. **Appointment Scheduling (Simulated)** — The agent creates an in-memory `simulated_pending_confirmation` record. It does not contact any clinic or finalize real bookings.
 
-3. **Caregiver Alerts** — All alerts are sent to the caregiver channel (in-app, extendable to SMS/email). The caregiver decides the follow-up action.
+3. **Caregiver Alerts (Simulated)** — Alerts are logged in memory only (`simulated_in_memory`). No real SMS, email, or push notifications are dispatched.
 
-This keeps the AI in an assistive role while ensuring a human remains responsible for all clinical decisions.
+This keeps the prototype focused on administrative tracking workflows while ensuring users and qualified healthcare professionals remain solely responsible for all health and medical decisions.
 
 ---
 
@@ -161,8 +163,8 @@ User asks for P001's medications → orchestrator routes to `medication_agent` �
 **Case 2 — Log a Dose Taken**
 Caregiver reports P001 took Metformin → `medication_agent` calls `log_medication_taken` → adherence record updated with timestamp → confirmation shown in playground.
 
-**Case 3 — Schedule a Doctor Appointment**
-Caregiver requests a new neurology visit → `appointment_agent` calls `schedule_appointment` → appointment created with `pending_confirmation` status → full booking summary returned.
+**Case 3 — Simulated Appointment Entry**
+Caregiver requests a demo neurology visit → `appointment_agent` calls `schedule_appointment` → in-memory record created with `simulated_pending_confirmation` status → full simulated summary returned.
 
 ---
 
@@ -174,4 +176,4 @@ Caregiver requests a new neurology visit → `appointment_agent` calls `schedule
 - **Healthcare providers** — see improved appointment adherence and medication compliance
 
 **Why it matters:**
-Medication non-adherence alone costs the US healthcare system over $500 billion annually and causes 125,000 preventable deaths. Elder Care Assistant directly addresses this by making adherence tracking effortless and caregiver coordination instant. The secure, auditable design means it can be trusted in real clinical settings.
+Medication non-adherence is a major public health challenge. This educational prototype explores how conversational agents, MCP tools, and pre-LLM guardrails can support administrative tracking demonstrations. **It is not a medical device, is not clinically validated or HIPAA-compliant, and must not be used in real clinical settings or relied upon for real patient care.**

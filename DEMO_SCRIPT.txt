@@ -1,6 +1,7 @@
-ELDER CARE ASSISTANT — DEMO SCRIPT
+ELDER CARE ASSISTANT — DEMO SCRIPT (Educational Prototype)
 Spoken narration for live demonstration
 Total time: approximately 3–4 minutes
+Note: Educational prototype only — not medical advice. Uses simulated data.
 ────────────────────────────────────────────────────────────────
 
 
@@ -45,11 +46,12 @@ a security layer that protects sensitive patient data at every step.
 
 Let me walk you through how it works.
 
-Every caregiver message first hits the Security Checkpoint.
-This is a custom function node that scrubs PII — social security numbers,
-phone numbers, dates of birth, insurance IDs — before any LLM ever sees the data.
-It also scans for prompt injection attacks and logs every decision to a structured
-JSON audit trail with INFO, WARNING, or CRITICAL severity levels.
+Every caregiver message first hits a pre-LLM Security Callback (before_model_callback).
+It applies heuristic regex scrubbing for common PII — SSNs, phone numbers, emails,
+explicit DOB text, and insurance IDs — before sending text to the LLM.
+It also checks for common prompt injection phrases and writes a structured JSON
+application log entry with INFO, WARNING, or CRITICAL severity levels (without raw PII).
+(These are prototype heuristics and not compliance-grade controls.)
 
 If the message is clean, it passes to the Orchestrator Agent —
 elder_care_orchestrator — which reads the caregiver's intent and routes
@@ -91,30 +93,30 @@ I'll type: "Log that P001 has taken their Metformin just now."
 
 (type message, pause for response)
 
-The Medication Agent calls log_medication_taken, records the timestamp,
-and confirms the dose is logged. The caregiver now has a verified adherence record.
+The Medication Agent calls log_medication_taken, records a simulated timestamp
+in memory, and confirms the demo log entry. All data resets when the server restarts.
 
 (pause)
 
 Third, scheduling a new appointment.
 I'll type: "Schedule a neurology appointment for P001 with Dr. Kavita Nair on
-2026-07-10 at 11:00 at Apollo Clinic."
+2026-07-10 at 11:00 at Metro Neuro Clinic."
 
 (type message, pause for response)
 
-The Appointment Agent calls schedule_appointment, creates the booking with
-a pending_confirmation status, and returns the full appointment summary
-with doctor, specialty, date, time, and location.
+The Appointment Agent calls schedule_appointment, creates a simulated in-memory
+entry with a simulated_pending_confirmation status (no real clinic booking is made),
+and returns the demo summary with doctor, specialty, date, time, and location.
 
 (pause)
 
 
 [3:00 — SECURITY AND MCP]
 
-The Security Checkpoint runs silently on every single request.
-It scrubs five categories of PII before the LLM processes anything,
-detects nine prompt injection patterns and blocks them immediately,
-and writes a JSON audit log entry for every decision — approved or blocked.
+The pre-LLM Security Callback runs before each model call.
+It applies heuristic scrubbing for five categories of PII, checks nine prompt
+injection patterns to short-circuit blocked prompts before calling Gemini,
+and writes a JSON application log entry without raw PII values.
 
 The MCP server exposes five tools: medication schedule retrieval,
 dose logging, appointment lookup, appointment scheduling, and caregiver alerts.
@@ -131,6 +133,8 @@ and costs over 500 billion dollars in avoidable healthcare spending.
 Elder Care Assistant gives caregivers the awareness and the tools to change that —
 one conversation at a time.
 
-This is what AI agents built for good look like.
+Note: Elder Care Assistant is an educational prototype using simulated in-memory
+data — it is not medical advice, does not send real alerts, and should not be used
+for real clinical care. For emergencies, always contact local emergency services.
 
 Thank you.

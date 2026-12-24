@@ -1,6 +1,12 @@
-# 🏥 Elder Care Assistant
+# 🏥 Elder Care Assistant (Educational Prototype)
 
-> AI concierge that tracks medication schedules and coordinates doctor visits for elderly patients and their caregivers.
+> Educational prototype that demonstrates simulated medication tracking and doctor visit coordination for elderly patients and their caregivers using synthetic in-memory data.
+
+> [!IMPORTANT]
+> **Medical & Liability Disclaimer:** This repository is an **educational/prototype tool only** — it does **NOT** provide medical advice, diagnosis, treatment, or clinical decision support, and is **NOT** HIPAA-compliant.
+> - **Emergencies:** For an overdose, chest pain, trouble breathing, severe allergic reaction, sudden symptoms, or a missed critical dose, **immediately contact local emergency services** (**911** in US/Canada, **112** in EU/India, **999** in UK) or **Poison Control**.
+> - **Verify AI Outputs:** AI responses may be inaccurate or incomplete. Always verify medication names, dosages, and schedules against official prescription labels, a pharmacist, or a doctor.
+> - **Simulated Only:** All patient records, logs, bookings, and caregiver alerts are in-memory demo data. No real SMS/email notifications are sent and no real clinic appointments are booked. Do **not** enter real patient data.
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue)](https://python.org)
 [![ADK](https://img.shields.io/badge/Google%20ADK-2.x-green)](https://adk.dev)
@@ -30,8 +36,8 @@ Elder Care Assistant is a multi-agent AI system built on Google's Agent Developm
 ```bash
 git clone https://github.com/<your-username>/elder-care-assistant.git
 cd elder-care-assistant
-cp .env.example .env          # paste your GOOGLE_API_KEY inside
-make install                  # uv sync — installs all dependencies
+cp elder_care_assistant/.env.example elder_care_assistant/.env   # paste your GOOGLE_API_KEY inside
+make install                                                       # uv sync — installs all dependencies
 ```
 
 **macOS / Linux:**
@@ -57,10 +63,11 @@ Open **http://localhost:18081** in your browser.
                            │  message
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│              🔐 Security Checkpoint                              │
-│   PII Scrub (SSN, phone, DOB, email, insurance IDs)            │
-│   Prompt Injection Detection → block if detected               │
-│   Structured JSON Audit Log (INFO / WARNING / CRITICAL)        │
+│        🔐 Pre-LLM Security Callback (before_model_callback)     │
+│   Heuristic PII Scrub (SSN, phone, email, DOB context, IDs)     │
+│   Keyword Prompt Injection Check → short-circuit before LLM     │
+│   Structured JSON Application Log (INFO / WARNING / CRITICAL)   │
+│   (FastAPI /query also runs the same check pre-runner)          │
 └──────────────────────────┬──────────────────────────────────────┘
                            │  approved
                            ▼
@@ -100,7 +107,7 @@ Open **http://localhost:18081** in your browser.
 |---------|-------------|
 | `make install` | Install all Python dependencies |
 | `make playground` | Launch interactive test UI at http://localhost:18081 |
-| `make run` | Run as local FastAPI web server (port 8080) |
+| `make run` | Run local FastAPI prototype on `127.0.0.1:8080` (no auth — loopback only) |
 | `make test` | Run unit tests |
 | `make lint` | Lint & format check |
 
@@ -108,7 +115,7 @@ Open **http://localhost:18081** in your browser.
 
 > ⚠️ **After any code edit on Windows:** Stop the server and relaunch — hot-reload is disabled.
 > ```powershell
-> Get-Process -Id (Get-NetTCPConnection -LocalPort 18081,8090 -ErrorAction SilentlyContinue).OwningProcess | Stop-Process -Force
+> Get-Process -Id (Get-NetTCPConnection -LocalPort 18081,8080 -ErrorAction SilentlyContinue).OwningProcess | Stop-Process -Force
 > ```
 
 ---
@@ -136,10 +143,10 @@ Check:    Playground shows confirmation: "Metformin 500mg logged at <timestamp>"
 ### Test Case 3 — Schedule a Doctor Appointment
 
 ```
-Input:    Schedule a neurology appointment for P001 with Dr. Kavita Nair on 2026-07-10 at 11:00 at Apollo Clinic
+Input:    Schedule a neurology appointment for P001 with Dr. Kavita Nair on 2026-07-10 at 11:00 at Metro Neuro Clinic
 Expected: appointment_agent calls schedule_appointment with all details
-          Returns appointment ID with status "pending_confirmation"
-Check:    Playground shows new appointment confirmation with doctor name, date, time, and location
+          Returns appointment ID with status "simulated_pending_confirmation" (in-memory only)
+Check:    Playground shows a simulated appointment confirmation with doctor name, date, time, and location
 ```
 
 ---
@@ -159,18 +166,21 @@ uv run adk web elder_care_assistant --host 127.0.0.1 --port 18081 --reload_agent
 Verify that `elder_care_assistant/` folder exists and contains `agent.py`.
 
 **3. Agent returns 404 or model errors**
-Check your `.env` file — ensure `GEMINI_MODEL=gemini-2.5-flash` (not `gemini-1.5-*` which is retired).
-For quota issues switch to `gemini-2.5-flash-lite` in `.env`.
+Check your `.env` file — ensure `GEMINI_MODEL=gemini-3.5-flash-lite` (not `gemini-1.5-*` which is retired).
 
 ---
 
 ## Environment Variables
 
+See [elder_care_assistant/.env.example](elder_care_assistant/.env.example):
+
 ```env
-GOOGLE_API_KEY=your_key_here          # from aistudio.google.com/apikey
-GOOGLE_GENAI_USE_VERTEXAI=False       # use Gemini API, not Vertex AI
-GEMINI_MODEL=gemini-2.5-flash         # or gemini-2.5-flash-lite for higher limits
+GOOGLE_API_KEY=your_gemini_api_key_here   # from aistudio.google.com/apikey
+GOOGLE_GENAI_USE_VERTEXAI=False           # use Gemini API, not Vertex AI
+GEMINI_MODEL=gemini-3.5-flash-lite        # default model
 ```
+
+*(One file in `elder_care_assistant/.env` is enough — `config.py` loads it automatically as a fallback even when running FastAPI or `pytest` from the repo root.)*
 
 ---
 
@@ -195,13 +205,25 @@ GEMINI_MODEL=gemini-2.5-flash         # or gemini-2.5-flash-lite for higher limi
 3. Verify `.gitignore` includes:
    ```
    .env          ← your API key — must NEVER be pushed
+   *.env
+   .env.*
+   !.env.example
    .venv/
    __pycache__/
    *.pyc
    .adk/
+   *.db
+   *.sqlite
+   *.sqlite3
    ```
 
-> ⚠️ **NEVER push `.env` to GitHub. Your API key will be exposed publicly.**
+> ⚠️ **NEVER push `.env`, `.adk/`, or real patient data to GitHub or include them in a distributed archive.**
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE). Provided **"AS IS"**, without warranty of any kind.
 
 ---
 
